@@ -1,0 +1,45 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{d}/documents {
+    function signed(){ return request.auth != null; }
+    function admin(){ return signed() && get(/databases/$(d)/documents/users/$(request.auth.uid)).data.role == 'admin'; }
+    function step(k){ return request.resource.data[k] - resource.data[k] >= 0 && request.resource.data[k] - resource.data[k] <= 1; }
+    match /users/{u} {
+      allow read: if signed() && (request.auth.uid == u || admin());
+      allow create: if signed() && request.auth.uid == u && request.resource.data.role == 'user' && request.resource.data.verified == false;
+      allow update: if admin();
+    }
+    match /epreuves/{e} {
+      allow read: if signed();
+      allow create: if signed() && request.resource.data.authorId == request.auth.uid
+        && get(/databases/$(d)/documents/users/$(request.auth.uid)).data.get('blocked', false) == false
+        && request.resource.data.sos == 0 && request.resource.data.likes == 0 && request.resource.data.merci == 0 && request.resource.data.downloads == 0;
+      allow update: if admin() || (signed() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes','merci','sos','downloads'])
+        && step('likes') && step('merci') && step('sos') && step('downloads'));
+      allow delete: if admin();
+    }
+    match /corrections/{c} {
+      allow create: if signed() && request.resource.data.authorId == request.auth.uid;
+      allow read: if admin() || (signed() && resource.data.authorId == request.auth.uid);
+      allow update, delete: if admin();
+    }
+    match /videos/{v} { allow read: if signed(); allow write: if admin(); }
+    match /attempts/{k} {
+      allow get: if true;
+      allow create: if request.resource.data.count == 1 && request.resource.data.keys().hasOnly(['count','lastFail','lockedUntil']);
+      allow update: if request.resource.data.keys().hasOnly(['count','lastFail','lockedUntil'])
+        && (request.resource.data.count == resource.data.count + 1 || request.resource.data.count == 1);
+      allow delete: if signed() && request.auth.token.email.lower() == k;
+    }
+    match /alerts/{a} {
+      allow create: if request.resource.data.keys().hasOnly(['email','count','at']) && request.resource.data.count is int && request.resource.data.at is int;
+      allow read, update, delete: if admin();
+    }
+    match /sessions/{u} { allow read, write: if signed() && request.auth.uid == u; }
+    match /presence/{u} { allow write: if signed() && request.auth.uid == u; allow read: if admin(); }
+    match /reports/{r} {
+      allow create: if signed() && request.resource.data.reporterId == request.auth.uid && request.resource.data.status == 'pending';
+      allow read, update, delete: if admin();
+    }
+  }
+}
