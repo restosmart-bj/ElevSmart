@@ -4,7 +4,7 @@ import { doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs
 import { $, opts, DEPTS, MATIERES, CLASSES, toast, upload } from "./ui.js";
 import { pwError, lockInfo, recordFail, clearAttempts, LOCKMSG } from "./security.js";
 const ERR={"auth/invalid-credential":"Email ou mot de passe incorrect","auth/email-already-in-use":"Cet email est déjà utilisé","auth/weak-password":"Mot de passe trop faible","auth/too-many-requests":LOCKMSG};
-const RULES=["Ne publier que de vraies épreuves.","Ne pas usurper un CEG.","Photo de profil = soi-même.","3 signalements = compte bloqué.","Tes données ne sont jamais vendues.","Tu peux demander la suppression de ton compte en contactant l'administrateur d'ElevSmart."];
+const RULES=["Ne publier que de vraies épreuves.","Ne pas usurper un CEG.","Photo de profil = soi-même.","3 signalements = compte bloqué.","Tes données ne sont jamais vendues.","Tu peux demander la suppression de ton compte en contactant l'administrateur d'ElevSmart au +229 0148953713."];
 function rules(){
   const o=document.createElement("div");o.className="ov";
   o.innerHTML=`<h2>Politique de Confidentialité et Règles de la Communauté</h2><ol>${RULES.map(r=>`<li>${r}</li>`).join("")}</ol><button class="btn full" id="x">J'ai compris</button>`;
