@@ -10,6 +10,7 @@ service cloud.firestore {
       allow create: if signed() && request.auth.uid == u && request.resource.data.role == 'user' && request.resource.data.verified == false
         && (request.resource.data.type != 'prof' || request.resource.data.status == 'pending');
       allow update: if admin();
+      allow delete: if signed() && request.auth.uid == u;
     }
     match /epreuves/{e} {
       allow read: if signed();
@@ -18,7 +19,7 @@ service cloud.firestore {
         && request.resource.data.sos == 0 && request.resource.data.likes == 0 && request.resource.data.merci == 0 && request.resource.data.downloads == 0;
       allow update: if admin() || (signed() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes','merci','sos','downloads'])
         && step('likes') && step('merci') && step('sos') && step('downloads'));
-      allow delete: if admin();
+      allow delete: if admin() || (signed() && resource.data.authorId == request.auth.uid);
     }
     match /corrections/{c} {
       allow create: if signed() && request.resource.data.authorId == request.auth.uid;
@@ -32,6 +33,7 @@ service cloud.firestore {
       allow create: if signed() && request.auth.uid == u && request.resource.data.keys().hasOnly(['first','etab','photoUrl','type']);
       allow update: if signed() && request.auth.uid == u && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['first','etab','photoUrl','type']);
       allow write: if admin();
+      allow delete: if signed() && request.auth.uid == u;
     }
     match /friends/{f} {
       allow read, delete: if signed() && f.split('_')[0] == request.auth.uid;

@@ -55,3 +55,10 @@ html,body{max-width:100%;overflow-x:hidden}header{gap:8px}.logo{min-width:0}.log
 .ib{width:38px;height:38px;border-radius:50%;border:0;background:#EEF2FF;font-size:18px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;cursor:pointer;padding:0;flex:none}
 .fab{width:54px;height:54px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:32px;line-height:1}
 .cnt{font-size:18px;margin:8px 0 12px}
+
+.mn{position:absolute;top:10px;right:10px;font-size:20px}.menu{position:absolute;top:54px;right:10px;background:#fff;border-radius:12px;box-shadow:0 4px 16px #0003;z-index:3;display:flex;flex-direction:column;min-width:220px}
+.menu button{background:none;border:0;padding:13px 14px;text-align:left;font-size:14px;cursor:pointer}.menu button+button{border-top:1px solid #eee}
+.warn{background:#FEE2E2;color:#991B1B;border-radius:10px;padding:10px;font-size:14px;text-align:left}.btn.danger{background:var(--r)}
+
+.outb{border:1.5px solid #1E40AF;background:#fff;color:#1E40AF;border-radius:20px;padding:7px 12px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;flex:none}
+@media(max-width:380px){.logo span{font-size:16px}.outb{padding:6px 10px;font-size:12px}}
