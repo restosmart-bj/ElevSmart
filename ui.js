@@ -21,6 +21,15 @@ export async function compress(file){
     const bl=await new Promise(r=>c.toBlob(r,"image/jpeg",.82));return bl?new File([bl],file.name.replace(/\.\w+$/,"")+".jpg",{type:"image/jpeg"}):file}catch{return file}
 }
 export function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),5000)}
+export async function uploadMany(folder,list){
+  const fl=[...list];if(!fl.length)throw new Error("Choisis au moins un fichier");
+  const pdf=fl.filter(f=>f.type==="application/pdf").length;
+  if(pdf&&pdf!==fl.length)throw new Error("Choisis soit des photos, soit des PDF (pas les deux)");
+  if(pdf>2)throw new Error("2 PDF maximum à la fois");
+  if(!pdf&&fl.length>10)throw new Error("10 photos maximum à la fois");
+  const urls=[];for(let i=0;i<fl.length;i++){toast(`Envoi ${i+1}/${fl.length}…`);urls.push(await upload(folder,await compress(fl[i])))}
+  return{urls,type:pdf?"pdf":"image"};
+}
 export async function upload(folder,file,kinds=["image/","application/pdf"],max=10){
   if(!file) throw new Error("Choisis un fichier");
   if(!kinds.some(k=>file.type.startsWith(k))) throw new Error("Format non autorisé (photo ou PDF uniquement)");

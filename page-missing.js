@@ -1,6 +1,6 @@
 import { db } from "./firebase.js";
 import { collection, query, where, getDocs, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { state, label, titre, upload, toast } from "./ui.js";
+import { state, label, titre, uploadMany, toast } from "./ui.js";
 import { card, bindCards, previews } from "./card.js";
 export async function missingPage(root){
   root.innerHTML='<p class="empty">Chargement…</p>';
@@ -10,8 +10,8 @@ export async function missingPage(root){
   bindCards(root,()=>all);previews(root);
   root.addEventListener("change",async ev=>{
     const inp=ev.target;if(inp.type!=="file")return;const e=all.find(x=>x.id===inp.closest(".ep").dataset.id);
-    try{toast("Envoi de la correction…");const url=await upload("corrections",inp.files[0]);
-      await addDoc(collection(db,"corrections"),{epreuveId:e.id,epreuveTitre:titre(e),fileUrl:url,authorId:state.user.uid,authorLabel:label(state.profile),createdAt:serverTimestamp()});
+    try{const r=await uploadMany("corrections",inp.files);
+      await addDoc(collection(db,"corrections"),{epreuveId:e.id,epreuveTitre:titre(e),fileUrl:r.urls[0],fileUrls:r.urls,fileType:r.type,authorId:state.user.uid,authorLabel:label(state.profile),createdAt:serverTimestamp()});
       toast("Correction envoyée, en attente de validation ✅");
     }catch(x){toast(x.message)}});
 }

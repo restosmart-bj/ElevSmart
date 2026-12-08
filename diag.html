@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Diagnostic ElevSmart</title>
+<link rel="stylesheet" href="style.css"></head>
+<body style="padding:14px">
+<h2>Diagnostic ElevSmart</h2>
+<p><b>Journal du dernier essai :</b></p>
+<pre id="log" style="white-space:pre-wrap;font-size:13px;background:#fff;padding:10px;border-radius:10px"></pre>
+<p><button class="btn" id="go">Lancer le test</button> <button class="btn ghost" id="clean">Nettoyer le cache</button></p>
+<hr>
+<div id="app"></div><div id="toast"></div>
+<script>
+const K="es_diag",L=document.getElementById("log");
+const log=t=>{const s=new Date().toLocaleTimeString()+" "+t;localStorage[K]=(localStorage[K]||"")+s+"\n";L.textContent+=s+"\n"};
+L.textContent=localStorage[K]||"(vide)\n";
+addEventListener("error",e=>log("ERREUR : "+e.message));
+addEventListener("unhandledrejection",e=>log("PROMESSE : "+(e.reason&&e.reason.message||e.reason)));
+document.getElementById("clean").onclick=async()=>{
+  const r=await navigator.serviceWorker?.getRegistrations?.()||[];for(const x of r)await x.unregister();
+  for(const k of await caches.keys())await caches.delete(k);L.textContent+="Cache nettoyé. Recharge la page.\n"};
+const steps=["config","firebase","ui","security","card","page-auth","page-home","page-publish","page-missing","page-videos","page-admin","page-annonces","page-profil","app"];
+document.getElementById("go").onclick=async()=>{
+  localStorage[K]="";L.textContent="";log("Début (mémoire : "+(navigator.deviceMemory||"?")+" Go)");
+  for(const s of steps){log("Chargement de "+s+".js ...");
+    try{await import("./"+s+".js");log("OK "+s)}catch(e){log("ECHEC "+s+" : "+e.message);return}}
+  log("Tout est chargé. Attente de 5 secondes...");await new Promise(r=>setTimeout(r,5000));log("Aucun plantage pendant 5 secondes (OK)")};
+</script></body></html>

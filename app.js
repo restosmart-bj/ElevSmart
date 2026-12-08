@@ -16,9 +16,9 @@ const routes={home:homePage,profil:profilPage,annonces:annoncesPage,missing:miss
 let prompt;addEventListener("beforeinstallprompt",e=>{e.preventDefault();prompt=e;$("#inst")?.classList.remove("hide")});
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");
 function shell(){
-  $("#app").innerHTML=`<header><a class="logo" href="#/home"><img src="logo-mark.png" alt="" height="44"><span>ElevSmart</span></a><div class="hbtn"><button id="inst" class="btn sm orange ${prompt?"":"hide"}">Installer l'appli</button><a class="btn sm ghost" href="#/profil/me">Profil</a><button id="out" class="btn sm ghost">Sortir</button></div></header>
+  $("#app").innerHTML=`<header><a class="logo" href="#/home"><img src="logo-mark.png" alt="" height="44"><span>ElevSmart</span></a><div class="hbtn"><button id="inst" class="ib ${prompt?"":"hide"}" title="Installer l'appli">📲</button><a class="ib" href="#/profil/me" title="Mon profil">👤</a><button id="out" class="ib" title="Sortir">🚪</button></div></header>
   <nav><a href="#/home" data-r="home">Accueil</a><a href="#/annonces" data-r="annonces">Annonces</a><a href="#/missing" data-r="missing">Corrections manquantes</a><a href="#/videos" data-r="videos">Vidéos de l'Admin</a>${isAdmin()?'<a href="#/admin" data-r="admin">Admin</a>':""}</nav>
-  <div id="ban"></div><main id="page"></main><a class="fab" href="#/publish">+ Publier une épreuve</a>`;
+  <div id="ban"></div><main id="page"></main><a class="fab" href="#/publish" title="Publier une épreuve" aria-label="Publier une épreuve">+</a>`;
   $("#out").onclick=()=>endSession();
   $("#inst").onclick=async()=>{prompt.prompt();prompt=null;$("#inst").classList.add("hide")};
 }
@@ -50,6 +50,7 @@ onAuthStateChanged(auth,async u=>{
   if(state.profile.status==="refused"){await endSession("Votre carte n'a pas été acceptée.",false);return}
   if(!state.user.emailVerified&&!isAdmin())return verifyScreen();
   setDoc(doc(db,"profiles",state.user.uid),{first:state.profile.name.trim().split(/\s+/)[0],etab:state.profile.etab,photoUrl:state.profile.photoUrl||"",type:state.profile.type},{merge:true}).catch(()=>{});
+  localStorage.es_last=JSON.stringify({email:state.user.email,first:state.profile.name.trim().split(/\s+/)[0],photoUrl:state.profile.photoUrl||""});
   shell();banner();route();startSession();if(isAdmin())watchAlerts();
 });
 addEventListener("hashchange",()=>{if(state.profile)route()});

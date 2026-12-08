@@ -37,7 +37,7 @@ export async function adminPage(root){
   <div class="card"><h2>🆘 Épreuves les plus bloquantes</h2><p class="by">Pour savoir quelle vidéo faire.</p>
   ${sos.docs.filter(d=>d.data().sos>0).map(d=>`<div class="row"><span>${esc(titre(d.data()))}</span><span class="badge red">🆘 ${d.data().sos}</span></div>`).join("")||'<p class="empty">Aucun SOS</p>'}</div>
   <div class="card"><h2>Corrections à valider (${cor.size})</h2>${cor.docs.map(d=>{const c=d.data();
-    return `<div class="row"><span>${esc(c.epreuveTitre)}<br><small>${esc(c.authorLabel)}</small></span><span><a class="btn sm ghost" href="${esc(c.fileUrl)}" target="_blank">Voir</a>
+    return `<div class="row"><span>${esc(c.epreuveTitre)}<br><small>${esc(c.authorLabel)}</small></span><span>${(c.fileUrls||[c.fileUrl]).map((u,i)=>`<a class="btn sm ghost" href="${esc(u)}" target="_blank">Voir${(c.fileUrls||[]).length>1?" "+(i+1):""}</a>`).join(" ")}
     <button class="btn sm" data-ok="${d.id}" data-e="${c.epreuveId}" data-u="${esc(c.fileUrl)}">Valider</button><button class="btn sm orange" data-no="${d.id}">Rejeter</button></span></div>`}).join("")||'<p class="empty">Rien à valider</p>'}</div>
   <div class="card"><h2>Professeurs en attente (${profs.length})</h2>${profs.map(p=>`<div class="pf"><b>${esc(p.name)}</b><br><small>CEG : ${esc(p.etab)} · Matière : ${esc(p.matiere)}</small><br><small>WhatsApp : ${esc(p.whatsapp||"non renseigné")}</small>${p.carteUrl?`<a href="${esc(p.carteUrl)}" target="_blank"><img class="carte" src="${esc(p.carteUrl)}" alt="Carte professeur"></a>`:'<p class="by">Pas de carte (ancien compte)</p>'}<div class="acts"><button class="btn sm" data-v="${p.id}">VALIDER</button><button class="btn sm orange" data-rf="${p.id}">REFUSER</button></div></div>`).join("")||'<p class="empty">Aucun</p>'}</div>`;
   root.onchange=e=>{if(e.target.id!=="ceg")return;const v=e.target.value,L=U.filter(u=>!v||u.etab===v);
@@ -47,7 +47,7 @@ export async function adminPage(root){
   const close=async(t)=>Promise.all(R.filter(r=>r.targetId===t).map(r=>updateDoc(doc(db,"reports",r.id),{status:"closed"})));
   root.onclick=async ev=>{const b=ev.target.closest("button");if(!b)return;const k=b.dataset;
     try{
-      if(k.ok){await updateDoc(doc(db,"epreuves",k.e),{correctionUrl:k.u});await deleteDoc(doc(db,"corrections",k.ok))}
+      if(k.ok){await updateDoc(doc(db,"epreuves",k.e),{correctionUrl:k.u,correctionUrls:cor.docs.find(x=>x.id===k.ok)?.data().fileUrls||[k.u]});await deleteDoc(doc(db,"corrections",k.ok))}
       else if(k.no)await deleteDoc(doc(db,"corrections",k.no));
       else if(k.al)await deleteDoc(doc(db,"alerts",k.al));
       else if(k.ban){await updateDoc(doc(db,"users",k.ban),{blocked:true});await close(k.ban)}
