@@ -1,5 +1,5 @@
 import { db } from "./firebase.js";
-import { collection, query, orderBy, limit, where, getDocs, doc, updateDoc, deleteDoc, Timestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { collection, query, orderBy, limit, where, getDocs, doc, updateDoc, deleteDoc, setDoc, Timestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { $, esc, isAdmin, titre, toast } from "./ui.js";
 const hm=t=>new Date(t).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
 const av=p=>p.photoUrl?`<img class="av" src="${esc(p.photoUrl)}" alt="">`:`<span class="av">${esc((p.name||"?")[0])}</span>`;
@@ -21,7 +21,7 @@ export async function adminPage(root){
     if(g.by.size>=3&&u&&!u.blocked&&u.role!=="admin"){await updateDoc(doc(db,"users",t),{blocked:true});u.blocked=true}}
   const days=[...Array(7)].map((_,i)=>{const s=D-(6-i)*DAY;return{l:new Date(s).toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"}),n:U.filter(u=>ms(u)>=s&&ms(u)<s+DAY).length}});
   const mx=Math.max(1,...days.map(x=>x.n)),cegs=[...new Set(U.map(u=>u.etab).filter(Boolean))].sort();
-  const profs=U.filter(u=>u.type==="prof"&&!u.verified),bl=U.filter(u=>u.blocked);
+  const profs=U.filter(u=>u.type==="prof"&&(u.status==="pending"||(!u.status&&!u.verified))),bl=U.filter(u=>u.blocked);
   const st=(n,l)=>`<div class="stat"><b>${n}</b><small>${l}</small></div>`;
   root.innerHTML=`<div class="card"><h2>📊 Tableau de bord</h2><div class="stats">
   ${st(U.length,"Inscrits au total")}${st(U.filter(u=>ms(u)>=D).length,"Nouveaux aujourd'hui")}${st(U.filter(u=>ms(u)>=D-6*DAY).length,"Nouveaux cette semaine")}
@@ -39,8 +39,7 @@ export async function adminPage(root){
   <div class="card"><h2>Corrections à valider (${cor.size})</h2>${cor.docs.map(d=>{const c=d.data();
     return `<div class="row"><span>${esc(c.epreuveTitre)}<br><small>${esc(c.authorLabel)}</small></span><span><a class="btn sm ghost" href="${esc(c.fileUrl)}" target="_blank">Voir</a>
     <button class="btn sm" data-ok="${d.id}" data-e="${c.epreuveId}" data-u="${esc(c.fileUrl)}">Valider</button><button class="btn sm orange" data-no="${d.id}">Rejeter</button></span></div>`}).join("")||'<p class="empty">Rien à valider</p>'}</div>
-  <div class="card"><h2>Profs à vérifier (${profs.length})</h2>${profs.map(p=>
-    `<div class="row"><span>${esc(p.name)} - ${esc(p.matiere)}<br><small>${esc(p.etab)}, ${esc(p.ville)}</small></span><button class="btn sm" data-v="${p.id}">Vérifier</button></div>`).join("")||'<p class="empty">Aucun</p>'}</div>`;
+  <div class="card"><h2>Professeurs en attente (${profs.length})</h2>${profs.map(p=>`<div class="pf"><b>${esc(p.name)}</b><br><small>CEG : ${esc(p.etab)} · Matière : ${esc(p.matiere)}</small><br><small>WhatsApp : ${esc(p.whatsapp||"non renseigné")}</small>${p.carteUrl?`<a href="${esc(p.carteUrl)}" target="_blank"><img class="carte" src="${esc(p.carteUrl)}" alt="Carte professeur"></a>`:'<p class="by">Pas de carte (ancien compte)</p>'}<div class="acts"><button class="btn sm" data-v="${p.id}">VALIDER</button><button class="btn sm orange" data-rf="${p.id}">REFUSER</button></div></div>`).join("")||'<p class="empty">Aucun</p>'}</div>`;
   root.onchange=e=>{if(e.target.id!=="ceg")return;const v=e.target.value,L=U.filter(u=>!v||u.etab===v);
     $("#cegl").innerHTML=v?`<p class="by">${L.length} inscrit(s)</p>`+L.map(u=>`<div class="row"><span>${av(u)}${esc(u.name)}<br><small>${esc(u.type==="prof"?"Prof de "+u.matiere:u.classe)} - ${esc(u.ville)}</small></span></div>`).join("")
       :cegs.map(c=>`<div class="row"><span>${esc(c)}</span><b>${U.filter(u=>u.etab===c).length}</b></div>`).join("")};
@@ -54,9 +53,10 @@ export async function adminPage(root){
       else if(k.ban){await updateDoc(doc(db,"users",k.ban),{blocked:true});await close(k.ban)}
       else if(k.ig)await close(k.ig);
       else if(k.ub)await updateDoc(doc(db,"users",k.ub),{blocked:false});
-      else if(k.v){await updateDoc(doc(db,"users",k.v),{verified:true});
+      else if(k.v){await updateDoc(doc(db,"users",k.v),{verified:true,status:"approved"});await setDoc(doc(db,"notices",k.v),{text:"Votre compte Professeur est validé",at:Date.now()});await setDoc(doc(db,"profiles",k.v),{verified:true},{merge:true});
         const m=await getDocs(query(collection(db,"epreuves"),where("authorId","==",k.v)));
         await Promise.all(m.docs.map(x=>updateDoc(x.ref,{authorVerified:true})))}
+      else if(k.rf){await updateDoc(doc(db,"users",k.rf),{status:"refused"});await setDoc(doc(db,"notices",k.rf),{text:"Votre carte n'a pas été acceptée",at:Date.now()})}
       else return;
       toast("Fait ✅");adminPage(root);
     }catch(e){toast(e.message)}};

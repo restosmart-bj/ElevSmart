@@ -1,22 +1,31 @@
 import { db } from "./firebase.js";
 import { doc, updateDoc, increment, addDoc, collection } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { esc, titre, toast, state } from "./ui.js";
+import { esc, titre, toast, state, ago, cegOf } from "./ui.js";
+let pj;
+const loadPdf=()=>pj??=new Promise((ok,ko)=>{const s=document.createElement("script"),B="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+  s.src=B+"pdf.min.js";s.onload=()=>{pdfjsLib.GlobalWorkerOptions.workerSrc=B+"pdf.worker.min.js";ok(pdfjsLib)};s.onerror=ko;document.head.appendChild(s)});
+export function previews(root){
+  const io=new IntersectionObserver(es=>es.forEach(async en=>{if(!en.isIntersecting)return;const a=en.target;io.unobserve(a);
+    try{const L=await loadPdf(),pg=await(await L.getDocument(a.dataset.pdf).promise).getPage(1),vp=pg.getViewport({scale:1.4}),cv=document.createElement("canvas");
+      cv.width=vp.width;cv.height=vp.height;await pg.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;
+      a.prepend(cv);a.style.height=Math.round(cv.clientHeight/2)+"px"}catch{}}),{rootMargin:"200px"});
+  root.querySelectorAll("[data-pdf]").forEach(a=>io.observe(a));
+}
+const att=u=>u.replace("/upload/","/upload/fl_attachment/");
+const urls=e=>e.fileUrls?.length?e.fileUrls:[e.fileUrl].filter(Boolean);
 export function card(e,mode){
-  const done=!!e.correctionUrl;
-  const badge=done?'<span class="badge ok">Avec correction ✅</span>':mode==="missing"?'<span class="badge red">SANS CORRECTION</span>':'<span class="badge warn">Sans correction ⚠️</span>';
-  return `<article class="card ep" data-id="${e.id}"><h3>${esc(titre(e))}</h3>
-  <p class="by">Posté par ${esc(e.authorLabel)} ${e.authorVerified?'<span class="badge ok">Prof Vérifié ✔</span>':""} <button class="rep" data-a="report">🚩 Signaler</button></p>
-  ${e.etab?`<p class="by">Établissement d'origine : ${esc(e.etab)}</p>`:""}
-  <p>${badge} <small>⬇ <b data-c="downloads">${e.downloads||0}</b> téléchargements</small></p>
-  <div class="acts"><button class="btn" data-a="dl">Télécharger</button>
-  ${done?'<button class="btn ghost" data-a="dlc">Voir la correction</button>':""}
-  ${mode==="missing"?'<label class="btn orange">Proposer la correction<input type="file" accept="image/*,application/pdf" hidden></label>':""}</div>
-  <div class="react"><button data-a="likes">👍 <b>${e.likes||0}</b></button><button data-a="merci">❤️ <b>${e.merci||0}</b></button>
-  <button data-a="share">📤</button><button class="sos" data-a="sos">🆘 <b>${e.sos||0}</b> élèves bloqués</button></div></article>`;
+  const U=urls(e),pdf=e.fileType==="pdf"||/\.pdf($|\?)/i.test(U[0]||""),who=e.authorShort||e.authorLabel||"Utilisateur";
+  const av=e.authorPhoto?`<img class="av" src="${esc(e.authorPhoto)}" alt="">`:`<span class="av">${esc(who[0])}</span>`;
+  const media=pdf?`<a class="pdfprev" href="${esc(U[0])}" target="_blank" data-pdf="${esc(U[0])}"><span class="pi">📄 PDF</span><span class="po">Ouvrir l'épreuve</span></a>`
+    :`<div class="imgs">${U.map(u=>`<a href="${esc(u)}" target="_blank"><img src="${esc(u)}" loading="lazy" alt=""></a>`).join("")}</div>${U.length>1?`<p class="by c">${U.length} photos · fais glisser →</p>`:""}`;
+  const note=e.correctionUrl?`<a class="lk" href="${esc(e.correctionUrl)}" target="_blank">Voir la correction</a>`
+    :mode==="missing"?`<span class="tag">SANS CORRECTION</span> <label class="lk">Proposer la correction<input type="file" accept="image/*,application/pdf" hidden></label>`:"La correction n'est pas publiée ici.";
+  return `<article class="card ep" data-id="${e.id}"><div class="hd"><a class="plink" href="#/profil/${e.authorId}">${av}</a><div class="who"><a class="plink" href="#/profil/${e.authorId}"><b>${esc(who)}</b></a> ${e.authorVerified?'<span class="vf">✓ Prof Vérifié</span>':""} <small>· ${ago(e.createdAt)}</small><br><small>${esc(cegOf(e))}</small></div><button class="rep" data-a="report" title="Signaler">🚩</button></div>
+  <h3>${esc(titre(e))}</h3>${media}<p class="by">${note}</p>
+  <div class="act2"><button data-a="likes">👍 J'aime <b>${e.likes||0}</b></button><button data-a="share">↗️ Partager</button><button data-a="dl" title="Télécharger">⬇️</button><button class="sosb" data-a="sos" title="Élèves bloqués">🚨 <b>${e.sos||0}</b></button></div></article>`;
 }
 async function bump(e,f,c){
-  try{await updateDoc(doc(db,"epreuves",e.id),{[f]:increment(1)});e[f]=(e[f]||0)+1;
-  c.querySelector(f==="downloads"?"[data-c=downloads]":`[data-a=${f}] b`).textContent=e[f]}catch{toast("Erreur réseau")}
+  try{await updateDoc(doc(db,"epreuves",e.id),{[f]:increment(1)});e[f]=(e[f]||0)+1;const n=c.querySelector(`[data-a=${f}] b`);if(n)n.textContent=e[f]}catch{toast("Erreur réseau")}
 }
 export function bindCards(root,get){
   root.addEventListener("click",ev=>{
@@ -24,9 +33,9 @@ export function bindCards(root,get){
     const e=get().find(x=>x.id===c.dataset.id),a=b.dataset.a;if(!e)return;
     if(a==="report"){if(e.authorId===state.user.uid)return toast("C'est ta propre épreuve");if(localStorage["rp_"+e.id])return toast("Déjà signalé");
       if(!confirm("Signaler l'auteur de cette épreuve (fausse épreuve, usurpation de CEG…) ?"))return;
-      addDoc(collection(db,"reports"),{targetId:e.authorId,targetLabel:e.authorLabel,epreuveId:e.id,epreuveTitre:titre(e),reporterId:state.user.uid,status:"pending",at:Date.now()}).then(()=>{localStorage["rp_"+e.id]=1;toast("Signalement envoyé")}).catch(()=>toast("Erreur réseau"));return}
-    if(a==="share")return void window.open("https://wa.me/?text="+encodeURIComponent(`${titre(e)} sur ElevSmart : ${location.origin}`));
-    if(a==="dl"||a==="dlc"){window.open(a==="dl"?e.fileUrl:e.correctionUrl,"_blank");if(a==="dl")bump(e,"downloads",c);return}
+      addDoc(collection(db,"reports"),{targetId:e.authorId,targetLabel:e.authorShort||e.authorLabel||"",epreuveId:e.id,epreuveTitre:titre(e),reporterId:state.user.uid,status:"pending",at:Date.now()}).then(()=>{localStorage["rp_"+e.id]=1;toast("Signalement envoyé")}).catch(()=>toast("Erreur réseau"));return}
+    if(a==="share")return void window.open("https://wa.me/?text="+encodeURIComponent(`${titre(e)} sur ElevSmart : ${location.origin+location.pathname}`));
+    if(a==="dl"){urls(e).forEach((u,i)=>setTimeout(()=>{const l=document.createElement("a");l.href=att(u);l.download="";l.click()},i*600));bump(e,"downloads",c);return}
     const k=`r_${e.id}_${a}`;if(localStorage[k])return toast(a==="sos"?"Tu as déjà signalé ce blocage":"Déjà fait ✔");
     localStorage[k]=1;bump(e,a,c);
   });

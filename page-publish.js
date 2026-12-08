@@ -1,24 +1,23 @@
 import { db } from "./firebase.js";
 import { collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { $, opts, SERIES, MATIERES, ANNEES, state, label, upload, toast } from "./ui.js";
+import { $, opts, MATIERES, ANNEES, state, mask, upload, compress, toast } from "./ui.js";
 export function publishPage(root){
   const p=state.profile;
+  if(p.type==="prof"&&p.status==="pending")return void(root.innerHTML='<div class="card"><h2>En attente de validation</h2><p>Votre carte est en cours de vérification par ElevSmart. Vous serez débloqué sous 24h.</p></div>');
   root.innerHTML=`<div class="card"><h2>Publier une épreuve</h2><form id="f">
-  <select name="exam" required>${opts(["BEPC","BAC"],"Examen")}</select><select name="serie" id="se">${opts(SERIES,"Série (BAC)")}</select>
-  <select name="matiere" required>${opts(MATIERES,"Matière")}</select><select name="annee" required>${opts(ANNEES,"Année")}</select>
-  <input name="etab" placeholder="Établissement d'origine (si possible)">
-  <label>📷 Photo ou PDF de l'épreuve</label><input type="file" name="file" accept="image/*,application/pdf" required>
-  <label>✅ Correction (optionnel)</label><input type="file" name="corr" accept="image/*,application/pdf">
-  <button class="btn full" id="go">Publier</button></form></div>`;
-  $("[name=exam]").onchange=e=>{$("#se").classList.toggle("hide",e.target.value==="BEPC")};
-  $("#f").onsubmit=async ev=>{ev.preventDefault();const f=ev.target,d=Object.fromEntries(new FormData(f));
-    if(d.exam==="BAC"&&!d.serie)return toast("Choisis la série");
-    $("#go").disabled=true;toast("Envoi en cours…");
-    try{
-      const fileUrl=await upload("epreuves",f.file.files[0]);
-      const correctionUrl=f.corr.files[0]?await upload("epreuves",f.corr.files[0]):null;
-      await addDoc(collection(db,"epreuves"),{exam:d.exam,serie:d.exam==="BAC"?d.serie:"",matiere:d.matiere,annee:d.annee,etab:d.etab||"",
-        fileUrl,correctionUrl,fileType:f.file.files[0].type,authorId:state.user.uid,authorLabel:label(p),authorVerified:!!p.verified,
+  <select name="matiere" required>${opts(MATIERES,"Matière (obligatoire)")}</select>
+  <input name="etab" placeholder="CEG / Établissement (facultatif)"><select name="annee">${opts(ANNEES,"Année de l'épreuve (facultatif)")}</select>
+  <label class="by">📷 Jusqu'à 10 photos à la fois, ou 1 PDF</label><input type="file" name="files" accept="image/*,application/pdf" multiple required>
+  <p class="by" id="cnt"></p><button class="btn full" id="go">Publier</button></form></div>`;
+  $("[name=files]").onchange=e=>{$("#cnt").textContent=e.target.files.length?`${e.target.files.length} fichier(s) choisi(s)`:""};
+  $("#f").onsubmit=async ev=>{ev.preventDefault();const f=ev.target,d=Object.fromEntries(new FormData(f)),fl=[...f.files.files],pdf=fl.some(x=>x.type==="application/pdf");
+    if(!fl.length)return toast("Choisis au moins un fichier");
+    if(fl.length>10)return toast("10 photos maximum à la fois");
+    if(pdf&&fl.length>1)return toast("Un seul PDF, sans photos en même temps");
+    $("#go").disabled=true;
+    try{const urls=[];for(let i=0;i<fl.length;i++){toast(`Envoi ${i+1}/${fl.length}…`);urls.push(await upload("epreuves",await compress(fl[i])))}
+      await addDoc(collection(db,"epreuves"),{matiere:d.matiere,etab:d.etab.trim(),annee:d.annee,fileUrl:urls[0],fileUrls:urls,fileType:pdf?"pdf":"image",correctionUrl:null,
+        authorId:state.user.uid,authorShort:mask(p.name),authorPhoto:p.photoUrl||"",authorEtab:p.etab,authorType:p.type,authorClasse:p.type==="eleve"?p.classe:"",authorVerified:!!p.verified,
         likes:0,merci:0,sos:0,downloads:0,createdAt:serverTimestamp()});
       toast("Épreuve publiée ✅");location.hash="#/home";
     }catch(e){toast(e.message);$("#go").disabled=false}};

@@ -1,10 +1,10 @@
 import { auth, db } from "./firebase.js";
-import { createUserWithEmailAndPassword, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { $, opts, DEPTS, MATIERES, CLASSES, toast, upload } from "./ui.js";
+import { $, opts, DEPTS, MATIERES, CLASSES, toast, upload, compress } from "./ui.js";
 import { pwError, lockInfo, recordFail, clearAttempts, LOCKMSG } from "./security.js";
 const ERR={"auth/invalid-credential":"Email ou mot de passe incorrect","auth/email-already-in-use":"Cet email est déjà utilisé","auth/weak-password":"Mot de passe trop faible","auth/too-many-requests":LOCKMSG};
-const RULES=["Ne publier que de vraies épreuves.","Ne pas usurper un CEG.","Photo de profil = soi-même.","3 signalements = compte bloqué.","Tes données ne sont jamais vendues.","Tu peux demander la suppression de ton compte en contactant l'administrateur d'ElevSmart au +229 0148953713."];
+const RULES=["Ne publier que de vraies épreuves.","Ne pas usurper un CEG.","Photo de profil = soi-même.","3 signalements = compte bloqué.","Tes données ne sont jamais vendues.","Tu peux demander la suppression de ton compte en contactant l'administrateur d'ElevSmart sur WhatsApp : <a href='https://wa.me/2290148953713' target='_blank'>+229 01 48 95 37 13</a>."];
 function rules(){
   const o=document.createElement("div");o.className="ov";
   o.innerHTML=`<h2>Politique de Confidentialité et Règles de la Communauté</h2><ol>${RULES.map(r=>`<li>${r}</li>`).join("")}</ol><button class="btn full" id="x">J'ai compris</button>`;
@@ -18,8 +18,8 @@ export function authPage(root){
   const draw=()=>{
     root.innerHTML=`<main><img src="logo.png" alt="ElevSmart" style="display:block;margin:14px auto;width:70%;max-width:260px"><div class="card"><h2>${signup?"Créer un compte":"Connexion"}</h2><form id="f">
     <div class="${signup?"":"hide"}" id="su"><div class="tabs"><button type="button" data-t="eleve" class="on">Élève</button><button type="button" data-t="prof">Professeur / Pro</button></div>
-    <input name="name" placeholder="Nom"><div id="ce"><select name="classe">${opts(CLASSES,"Classe")}</select></div>
-    <div id="cp" class="hide"><select name="matiere">${opts(MATIERES,"Matière enseignée")}</select></div>
+    <input name="name" placeholder="Prénom et Nom (ex : Hermann Agbamate)"><div id="ce"><select name="classe">${opts(CLASSES,"Classe")}</select></div>
+    <div id="cp" class="hide"><select name="matiere">${opts(MATIERES,"Matière enseignée")}</select><input name="wa" type="tel" placeholder="Numéro WhatsApp (+229...)"><label class="by">🪪 Photo de ta carte professeur / enseignant (obligatoire)</label><input type="file" name="carte" accept="image/*"></div>
     <input name="etab" placeholder="Établissement"><select name="dept">${opts(DEPTS,"Département")}</select><input name="ville" placeholder="Ville / Village">
     <label class="by">📷 Photo de profil (toi-même, optionnel)</label><input type="file" name="photo" accept="image/*"></div>
     <input name="email" type="email" placeholder="Email" required><input name="pw" type="password" placeholder="Mot de passe" required>
@@ -50,13 +50,15 @@ export function authPage(root){
         }
         const need=type==="eleve"?["name","classe","etab","dept","ville"]:["name","matiere","etab","dept","ville"];
         if(need.some(k=>!d[k]?.trim()))return say("Remplis tous les champs du profil.");
+        const wa=(d.wa||"").replace(/[\s.-]/g,"");if(type==="prof"){if(!/^\+?\d{8,15}$/.test(wa))return say("Numéro WhatsApp invalide (ex : +22901xxxxxxxx).");if(!f.carte.files[0])return say("La photo de ta carte professeur est obligatoire.")}
         const pe=pwError(d.pw);if(pe)return say(pe);
         if(!$("#pol").checked)return say("Accepte la politique pour continuer.");
         let photoUrl="";if(f.photo.files[0])photoUrl=await upload("profils",f.photo.files[0],["image/"],5);
+        let carteUrl="";if(type==="prof")carteUrl=await upload("cartes",await compress(f.carte.files[0]),["image/"],10);
         const c=await createUserWithEmailAndPassword(auth,em,d.pw);
         const p={type,name:d.name.trim(),etab:d.etab.trim(),dept:d.dept,ville:d.ville.trim(),email:em,photoUrl,role:"user",verified:false,policyAcceptedAt:serverTimestamp(),createdAt:serverTimestamp()};
-        if(type==="eleve")p.classe=d.classe;else p.matiere=d.matiere;
-        await setDoc(doc(db,"users",c.user.uid),p);location.reload();
+        if(type==="eleve")p.classe=d.classe;else{p.matiere=d.matiere;p.whatsapp=wa;p.carteUrl=carteUrl;p.status="pending"}
+        await setDoc(doc(db,"users",c.user.uid),p);await sendEmailVerification(c.user).catch(()=>{});location.reload();
       }catch(e){say(ERR[e.code]||e.message)}};
   };draw();
 }

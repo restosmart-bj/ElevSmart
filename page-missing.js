@@ -1,13 +1,13 @@
 import { db } from "./firebase.js";
 import { collection, query, where, getDocs, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { state, label, titre, upload, toast } from "./ui.js";
-import { card, bindCards } from "./card.js";
+import { card, bindCards, previews } from "./card.js";
 export async function missingPage(root){
   root.innerHTML='<p class="empty">Chargement…</p>';
   const s=await getDocs(query(collection(db,"epreuves"),where("correctionUrl","==",null)));
   const all=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
   root.innerHTML=all.length?all.map(e=>card(e,"missing")).join(""):'<p class="empty">Toutes les épreuves ont une correction 🎉</p>';
-  bindCards(root,()=>all);
+  bindCards(root,()=>all);previews(root);
   root.addEventListener("change",async ev=>{
     const inp=ev.target;if(inp.type!=="file")return;const e=all.find(x=>x.id===inp.closest(".ep").dataset.id);
     try{toast("Envoi de la correction…");const url=await upload("corrections",inp.files[0]);

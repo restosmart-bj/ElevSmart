@@ -3,16 +3,18 @@ service cloud.firestore {
   match /databases/{d}/documents {
     function signed(){ return request.auth != null; }
     function admin(){ return signed() && get(/databases/$(d)/documents/users/$(request.auth.uid)).data.role == 'admin'; }
+    function me(){ return get(/databases/$(d)/documents/users/$(request.auth.uid)).data; }
     function step(k){ return request.resource.data[k] - resource.data[k] >= 0 && request.resource.data[k] - resource.data[k] <= 1; }
     match /users/{u} {
       allow read: if signed() && (request.auth.uid == u || admin());
-      allow create: if signed() && request.auth.uid == u && request.resource.data.role == 'user' && request.resource.data.verified == false;
+      allow create: if signed() && request.auth.uid == u && request.resource.data.role == 'user' && request.resource.data.verified == false
+        && (request.resource.data.type != 'prof' || request.resource.data.status == 'pending');
       allow update: if admin();
     }
     match /epreuves/{e} {
       allow read: if signed();
       allow create: if signed() && request.resource.data.authorId == request.auth.uid
-        && get(/databases/$(d)/documents/users/$(request.auth.uid)).data.get('blocked', false) == false
+        && me().get('blocked', false) == false && me().get('status', 'approved') == 'approved'
         && request.resource.data.sos == 0 && request.resource.data.likes == 0 && request.resource.data.merci == 0 && request.resource.data.downloads == 0;
       allow update: if admin() || (signed() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes','merci','sos','downloads'])
         && step('likes') && step('merci') && step('sos') && step('downloads'));
@@ -24,6 +26,19 @@ service cloud.firestore {
       allow update, delete: if admin();
     }
     match /videos/{v} { allow read: if signed(); allow write: if admin(); }
+    match /notices/{u} { allow read, delete: if signed() && request.auth.uid == u; allow write: if admin(); }
+    match /profiles/{u} {
+      allow read: if signed();
+      allow create: if signed() && request.auth.uid == u && request.resource.data.keys().hasOnly(['first','etab','photoUrl','type']);
+      allow update: if signed() && request.auth.uid == u && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['first','etab','photoUrl','type']);
+      allow write: if admin();
+    }
+    match /friends/{f} {
+      allow read, delete: if signed() && f.split('_')[0] == request.auth.uid;
+      allow create: if signed() && request.resource.data.from == request.auth.uid && f == request.auth.uid + '_' + request.resource.data.to
+        && request.resource.data.keys().hasOnly(['from','to','at']);
+    }
+    match /annonces/{a} { allow read: if signed(); allow write: if admin(); }
     match /attempts/{k} {
       allow get: if true;
       allow create: if request.resource.data.count == 1 && request.resource.data.keys().hasOnly(['count','lastFail','lockedUntil']);
