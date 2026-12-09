@@ -40,7 +40,7 @@ export function authPage(root){
   }
   const draw=()=>{
     const pick=last&&!signup,del=mode==="delete";
-    root.innerHTML=pick?`<main><img src="logo.png" alt="ElevSmart" style="display:block;margin:14px auto;width:60%;max-width:220px">
+    root.innerHTML=pick?`<main><img src="logo.png" alt="ElevSmart" style="display:block;margin:14px auto;width:50%;max-width:110px">
     <div class="card c" style="position:relative"><button class="ib mn" id="mn" title="Menu">⋯</button>
     ${menu?'<div class="menu"><button id="del">🗑️ Supprimer mon compte</button><button id="rm">Retirer ce compte de cet appareil</button></div>':""}
     ${last.photoUrl?`<img class="av big" src="${esc(last.photoUrl)}" alt="">`:`<span class="av big">${esc((last.first||"?")[0])}</span>`}
@@ -49,7 +49,7 @@ export function authPage(root){
     <form id="f"><input type="hidden" name="email" value="${esc(last.email)}"><input name="pw" type="password" placeholder="Mot de passe" required>${CAP}<p class="err" id="err"></p>
     <button class="btn full ${del?"danger":""}" id="sb">${del?"Supprimer définitivement":"Se connecter"}</button></form>
     ${del?'<button class="link" id="cn">Annuler</button>':'<button class="link" id="fg">Mot de passe oublié ?</button><button class="btn ghost full" id="inv">👋 Inviter un ami sur ElevSmart</button><button class="link" id="nw">Créer un compte</button>'}</div></main>`
-    :`<main><img src="logo.png" alt="ElevSmart" style="display:block;margin:14px auto;width:70%;max-width:260px"><div class="card"><h2>${signup?"Créer un compte":"Connexion"}</h2><form id="f">
+    :`<main><img src="logo.png" alt="ElevSmart" style="display:block;margin:14px auto;width:50%;max-width:120px"><div class="card"><h2>${signup?"Créer un compte":"Connexion"}</h2><form id="f">
     <div class="${signup?"":"hide"}" id="su"><div class="tabs"><button type="button" data-t="eleve" class="on">Élève</button><button type="button" data-t="prof">Professeur / Pro</button></div>
     <input name="name" placeholder="Prénom et Nom (ex : Hermann Agbamate)"><div id="ce"><select name="classe">${opts(CLASSES,"Classe")}</select></div>
     <div id="cp" class="hide"><select name="matiere">${opts(MATIERES,"Matière enseignée")}</select><input name="wa" type="tel" placeholder="Numéro WhatsApp (+229...)"><label class="by">🪪 Photo de ta carte professeur / enseignant (obligatoire)</label><input type="file" name="carte" accept="image/*"></div>

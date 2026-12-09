@@ -13,14 +13,12 @@ import { annoncesPage } from "./page-annonces.js";
 import { profilPage } from "./page-profil.js";
 import { setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const routes={home:homePage,profil:profilPage,annonces:annoncesPage,missing:missingPage,videos:videosPage,publish:publishPage,admin:adminPage};
-let prompt;addEventListener("beforeinstallprompt",e=>{e.preventDefault();prompt=e;$("#inst")?.classList.remove("hide")});
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();window.__ip=e});
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");
 function shell(){
-  $("#app").innerHTML=`<header><a class="logo" href="#/home"><img src="logo-mark.png" alt="" height="44"><span>ElevSmart</span></a><div class="hbtn"><button id="inst" class="ib ${prompt?"":"hide"}" title="Installer l'appli"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#1E40AF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button><a class="ib" href="#/profil/me" title="Mon profil"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#1E40AF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></a><button id="out" class="outb">Déconnexion</button></div></header>
+  $("#app").innerHTML=`<header><a class="logo" href="#/home"><img src="logo-mark.png" alt=""><span>ElevSmart</span></a><a class="pf28" href="#/profil/me" aria-label="Profil" title="Profil"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1E40AF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></a></header>
   <nav><a href="#/home" data-r="home">Accueil</a><a href="#/annonces" data-r="annonces">Annonces</a><a href="#/missing" data-r="missing">Corrections manquantes</a><a href="#/videos" data-r="videos">Vidéos de l'Admin</a>${isAdmin()?'<a href="#/admin" data-r="admin">Admin</a>':""}</nav>
   <div id="ban"></div><main id="page"></main><a class="fab" href="#/publish" title="Publier une épreuve" aria-label="Publier une épreuve">+</a>`;
-  $("#out").onclick=()=>endSession();
-  $("#inst").onclick=async()=>{prompt.prompt();prompt=null;$("#inst").classList.add("hide")};
 }
 function route(){
   const [r,arg]=(location.hash.slice(2)||"home").split("/");const old=$("#page"),p=document.createElement("main");p.id="page";old.replaceWith(p);
