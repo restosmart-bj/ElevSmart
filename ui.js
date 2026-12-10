@@ -6,6 +6,8 @@ export const SERIES=["A","B","C","D"];
 export const ANNEES=Array.from({length:12},(_,i)=>String(2026-i));
 export const state={user:null,profile:null};
 export const isAdmin=()=>state.profile?.role==="admin";
+export const su=u=>/^https:\/\/res\.cloudinary\.com\/hpibh5ar\/(image|video)\/upload\//.test(u||"")?esc(u):"#";
+export const errMsg=e=>{const m=String(e?.message||"");return e&&e.name==="Error"&&!e.code&&m&&!/^Firebase|permission|network|fetch|Failed|undefined|null/i.test(m)?m:"Une erreur est survenue, réessayez."};
 export const $=(s,r=document)=>r.querySelector(s);
 export const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 export const opts=(a,ph)=>`<option value="">${ph}</option>`+a.map(v=>`<option>${esc(v)}</option>`).join("");
@@ -35,7 +37,7 @@ export async function upload(folder,file,kinds=["image/","application/pdf"],max=
   if(!kinds.some(k=>file.type.startsWith(k))) throw new Error("Format non autorisé (photo ou PDF uniquement)");
   if(file.size>max*1048576) throw new Error(`Fichier trop gros (max ${max} Mo)`);
   const fd=new FormData();fd.append("file",file);fd.append("upload_preset",cloudinary.preset);fd.append("folder",`elevsmart/${folder}`);
-  const r=await fetch(`https://api.cloudinary.com/v1_1/${cloudinary.cloudName}/auto/upload`,{method:"POST",body:fd});
-  const j=await r.json();if(!r.ok)throw new Error(j.error?.message||"Échec de l'envoi du fichier");
+  const r=await fetch(`https://api.cloudinary.com/v1_1/${cloudinary.cloudName}/${file.type.startsWith("video/")?"video":"image"}/upload`,{method:"POST",body:fd});
+  const j=await r.json();if(!r.ok)throw new Error("Échec de l'envoi du fichier");
   return j.secure_url;
 }

@@ -3,60 +3,101 @@ service cloud.firestore {
   match /databases/{d}/documents {
     function signed(){ return request.auth != null; }
     function admin(){ return signed() && get(/databases/$(d)/documents/users/$(request.auth.uid)).data.role == 'admin'; }
+    function ok(){ return signed() && (request.auth.token.email_verified == true || admin()); }
     function me(){ return get(/databases/$(d)/documents/users/$(request.auth.uid)).data; }
     function step(k){ return request.resource.data[k] - resource.data[k] >= 0 && request.resource.data[k] - resource.data[k] <= 1; }
+    function s(v, n){ return v is string && v.size() <= n; }
+    function cl(u){ return u is string && u.matches('https://res\\.cloudinary\\.com/hpibh5ar/(image|video)/upload/.*'); }
+    function cls(a){ return a is list && a.size() >= 1 && a.size() <= 10 && cl(a[0]) && (a.size() < 2 || cl(a[1])) && (a.size() < 3 || cl(a[2])) && (a.size() < 4 || cl(a[3])) && (a.size() < 5 || cl(a[4])) && (a.size() < 6 || cl(a[5])) && (a.size() < 7 || cl(a[6])) && (a.size() < 8 || cl(a[7])) && (a.size() < 9 || cl(a[8])) && (a.size() < 10 || cl(a[9])); }
+
     match /users/{u} {
       allow read: if signed() && (request.auth.uid == u || admin());
-      allow create: if signed() && request.auth.uid == u && request.resource.data.role == 'user' && request.resource.data.verified == false
-        && (request.resource.data.type != 'prof' || request.resource.data.status == 'pending');
+      allow create: if signed() && request.auth.uid == u
+        && request.resource.data.keys().hasOnly(['type','name','etab','dept','ville','email','photoUrl','role','verified','policyAcceptedAt','createdAt','classe','matiere','whatsapp','carteUrl','status'])
+        && request.resource.data.role == 'user' && request.resource.data.verified == false
+        && request.resource.data.type in ['eleve','prof']
+        && (request.resource.data.type != 'prof' || (request.resource.data.status == 'pending' && request.resource.data.whatsapp.matches('\\+?[0-9]{8,15}') && cl(request.resource.data.carteUrl)))
+        && s(request.resource.data.name, 80) && request.resource.data.name.size() >= 2
+        && s(request.resource.data.etab, 120) && s(request.resource.data.dept, 40) && s(request.resource.data.ville, 80)
+        && (!('classe' in request.resource.data) || s(request.resource.data.classe, 20))
+        && (!('matiere' in request.resource.data) || s(request.resource.data.matiere, 40))
+        && request.resource.data.email.lower() == request.auth.token.email.lower()
+        && (request.resource.data.photoUrl == '' || cl(request.resource.data.photoUrl))
+        && request.resource.data.createdAt == request.time;
       allow update: if admin();
       allow delete: if signed() && request.auth.uid == u;
     }
     match /epreuves/{e} {
-      allow read: if signed();
-      allow create: if signed() && request.resource.data.authorId == request.auth.uid
+      allow read: if ok();
+      allow create: if ok()
+        && request.resource.data.keys().hasOnly(['matiere','etab','annee','fileUrl','fileUrls','fileType','correctionUrl','authorId','authorShort','authorPhoto','authorEtab','authorType','authorClasse','authorVerified','likes','merci','sos','downloads','createdAt'])
+        && request.resource.data.authorId == request.auth.uid
         && me().get('blocked', false) == false && me().get('status', 'approved') == 'approved'
-        && request.resource.data.sos == 0 && request.resource.data.likes == 0 && request.resource.data.merci == 0 && request.resource.data.downloads == 0;
-      allow update: if admin() || (signed() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes','merci','sos','downloads'])
+        && request.resource.data.authorVerified == me().get('verified', false)
+        && request.resource.data.sos == 0 && request.resource.data.likes == 0 && request.resource.data.merci == 0 && request.resource.data.downloads == 0
+        && request.resource.data.matiere in ['Maths','Physique-Chimie','SVT','Français','Anglais','Histoire-Géo','Philosophie','Économie','Allemand','Espagnol']
+        && s(request.resource.data.etab, 120) && (request.resource.data.annee == '' || request.resource.data.annee.matches('[0-9]{4}'))
+        && cls(request.resource.data.fileUrls) && request.resource.data.fileUrl == request.resource.data.fileUrls[0]
+        && request.resource.data.fileType in ['image','pdf'] && request.resource.data.correctionUrl == null
+        && s(request.resource.data.authorShort, 60) && (request.resource.data.authorPhoto == '' || cl(request.resource.data.authorPhoto))
+        && s(request.resource.data.authorEtab, 120) && request.resource.data.authorType in ['eleve','prof'] && s(request.resource.data.authorClasse, 20)
+        && request.resource.data.createdAt == request.time;
+      allow update: if admin() || (ok() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes','merci','sos','downloads'])
         && step('likes') && step('merci') && step('sos') && step('downloads'));
-      allow delete: if admin() || (signed() && resource.data.authorId == request.auth.uid);
+      allow delete: if admin() || (ok() && resource.data.authorId == request.auth.uid);
     }
     match /corrections/{c} {
-      allow create: if signed() && request.resource.data.authorId == request.auth.uid;
-      allow read: if admin() || (signed() && resource.data.authorId == request.auth.uid);
+      allow create: if ok()
+        && request.resource.data.keys().hasOnly(['epreuveId','epreuveTitre','fileUrl','fileUrls','fileType','authorId','authorLabel','createdAt'])
+        && request.resource.data.authorId == request.auth.uid
+        && s(request.resource.data.epreuveId, 64) && s(request.resource.data.epreuveTitre, 120) && s(request.resource.data.authorLabel, 150)
+        && cls(request.resource.data.fileUrls) && cl(request.resource.data.fileUrl) && request.resource.data.fileType in ['image','pdf']
+        && request.resource.data.createdAt == request.time;
+      allow read: if admin() || (ok() && resource.data.authorId == request.auth.uid);
       allow update, delete: if admin();
     }
-    match /videos/{v} { allow read: if signed(); allow write: if admin(); }
-    match /notices/{u} { allow read, delete: if signed() && request.auth.uid == u; allow write: if admin(); }
-    match /profiles/{u} {
-      allow read: if signed();
-      allow create: if signed() && request.auth.uid == u && request.resource.data.keys().hasOnly(['first','etab','photoUrl','type']);
-      allow update: if signed() && request.auth.uid == u && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['first','etab','photoUrl','type']);
-      allow write: if admin();
-      allow delete: if signed() && request.auth.uid == u;
-    }
-    match /friends/{f} {
-      allow read, delete: if signed() && f.split('_')[0] == request.auth.uid;
-      allow create: if signed() && request.resource.data.from == request.auth.uid && f == request.auth.uid + '_' + request.resource.data.to
-        && request.resource.data.keys().hasOnly(['from','to','at']);
-    }
-    match /annonces/{a} { allow read: if signed(); allow write: if admin(); }
+    match /videos/{v} { allow read: if ok(); allow write: if admin(); }
     match /attempts/{k} {
       allow get: if true;
-      allow create: if request.resource.data.count == 1 && request.resource.data.keys().hasOnly(['count','lastFail','lockedUntil']);
-      allow update: if request.resource.data.keys().hasOnly(['count','lastFail','lockedUntil'])
+      allow create: if request.resource.data.keys().hasOnly(['count','lastFail','lockedUntil']) && request.resource.data.count == 1
+        && request.resource.data.lastFail is int && request.resource.data.lockedUntil is int;
+      allow update: if request.resource.data.keys().hasOnly(['count','lastFail','lockedUntil']) && request.resource.data.count is int && request.resource.data.count <= 5
+        && request.resource.data.lastFail is int && request.resource.data.lockedUntil is int
         && (request.resource.data.count == resource.data.count + 1 || request.resource.data.count == 1);
       allow delete: if signed() && request.auth.token.email.lower() == k;
     }
     match /alerts/{a} {
-      allow create: if request.resource.data.keys().hasOnly(['email','count','at']) && request.resource.data.count is int && request.resource.data.at is int;
+      allow create: if request.resource.data.keys().hasOnly(['email','count','at']) && s(request.resource.data.email, 120)
+        && request.resource.data.count is int && request.resource.data.count >= 1 && request.resource.data.count <= 5 && request.resource.data.at is int;
       allow read, update, delete: if admin();
     }
-    match /sessions/{u} { allow read, write: if signed() && request.auth.uid == u; }
-    match /presence/{u} { allow write: if signed() && request.auth.uid == u; allow read: if admin(); }
+    match /sessions/{u} { allow read, write: if ok() && request.auth.uid == u; }
+    match /presence/{u} { allow write: if ok() && request.auth.uid == u; allow read: if admin(); }
     match /reports/{r} {
-      allow create: if signed() && request.resource.data.reporterId == request.auth.uid && request.resource.data.status == 'pending';
+      allow create: if ok()
+        && request.resource.data.keys().hasOnly(['targetId','targetLabel','epreuveId','epreuveTitre','reporterId','status','at'])
+        && request.resource.data.reporterId == request.auth.uid && request.resource.data.status == 'pending'
+        && s(request.resource.data.targetId, 64) && request.resource.data.targetId != request.auth.uid
+        && s(request.resource.data.targetLabel, 150) && s(request.resource.data.epreuveId, 64) && s(request.resource.data.epreuveTitre, 120)
+        && request.resource.data.at is int;
       allow read, update, delete: if admin();
     }
+    match /profiles/{u} {
+      allow read: if ok();
+      allow create: if ok() && request.auth.uid == u && request.resource.data.keys().hasOnly(['first','etab','photoUrl','type'])
+        && s(request.resource.data.first, 40) && s(request.resource.data.etab, 120) && (request.resource.data.photoUrl == '' || cl(request.resource.data.photoUrl))
+        && request.resource.data.type in ['eleve','prof'];
+      allow update: if ok() && request.auth.uid == u && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['first','etab','photoUrl','type'])
+        && s(request.resource.data.first, 40) && s(request.resource.data.etab, 120) && (request.resource.data.photoUrl == '' || cl(request.resource.data.photoUrl));
+      allow write: if admin();
+      allow delete: if signed() && request.auth.uid == u;
+    }
+    match /friends/{f} {
+      allow read, delete: if ok() && f.split('_')[0] == request.auth.uid;
+      allow create: if ok() && request.resource.data.keys().hasOnly(['from','to','at']) && request.resource.data.from == request.auth.uid
+        && f == request.auth.uid + '_' + request.resource.data.to && s(request.resource.data.to, 64) && request.resource.data.to != request.auth.uid && request.resource.data.at is int;
+    }
+    match /annonces/{a} { allow read: if ok(); allow write: if admin(); }
+    match /notices/{u} { allow read, delete: if ok() && request.auth.uid == u; allow write: if admin(); }
   }
 }

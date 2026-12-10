@@ -1,7 +1,7 @@
 import { auth, db } from "./firebase.js";
 import { onAuthStateChanged, sendEmailVerification } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { doc, getDoc, deleteDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { $, esc, state, isAdmin, toast } from "./ui.js";
+import { $, esc, errMsg, state, isAdmin, toast } from "./ui.js";
 import { startSession, endSession } from "./security.js";
 import { authPage } from "./page-auth.js";
 import { homePage } from "./page-home.js";
@@ -27,8 +27,8 @@ function route(){
 }
 function verifyScreen(){
   $("#app").innerHTML=`<main><div class="card"><h2>Vérifie ton email</h2><p>Nous avons envoyé un lien de vérification à <b>${esc(state.user.email)}</b>. Ouvre-le, puis reviens ici. Regarde aussi dans les spams.</p><button class="btn full" id="vk">J'ai vérifié mon email</button><button class="link" id="vr">Renvoyer le lien</button><button class="link" id="vo">Sortir</button></div></main>`;
-  $("#vk").onclick=async()=>{await auth.currentUser.reload();if(auth.currentUser.emailVerified)location.reload();else toast("Email pas encore vérifié")};
-  $("#vr").onclick=()=>sendEmailVerification(auth.currentUser).then(()=>toast("Lien envoyé à "+auth.currentUser.email+". Regarde aussi dans les spams.")).catch(e=>toast("Échec : "+(e.code||e.message)));
+  $("#vk").onclick=async()=>{await auth.currentUser.reload();if(auth.currentUser.emailVerified){await auth.currentUser.getIdToken(true);location.reload()}else toast("Email pas encore vérifié")};
+  $("#vr").onclick=()=>sendEmailVerification(auth.currentUser).then(()=>toast("Lien envoyé à "+auth.currentUser.email+". Regarde aussi dans les spams.")).catch(()=>toast("Une erreur est survenue, réessayez."));
   $("#vo").onclick=()=>endSession(null,false);
 }
 async function banner(){
@@ -48,6 +48,7 @@ onAuthStateChanged(auth,async u=>{
   if(state.profile.blocked){await endSession("Ton compte est bloqué suite à des signalements. Contacte l'administrateur.",false);return}
   if(state.profile.status==="refused"){await endSession("Votre carte n'a pas été acceptée.",false);return}
   if(!state.user.emailVerified&&!isAdmin())return verifyScreen();
+  if(u.emailVerified&&!(await u.getIdTokenResult()).claims.email_verified)await u.getIdToken(true);
   setDoc(doc(db,"profiles",state.user.uid),{first:state.profile.name.trim().split(/\s+/)[0],etab:state.profile.etab,photoUrl:state.profile.photoUrl||"",type:state.profile.type},{merge:true}).catch(()=>{});
   localStorage.es_last=JSON.stringify({email:state.user.email,first:state.profile.name.trim().split(/\s+/)[0],photoUrl:state.profile.photoUrl||""});
   shell();banner();route();startSession();if(isAdmin())watchAlerts();

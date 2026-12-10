@@ -1,6 +1,6 @@
 import { db } from "./firebase.js";
 import { collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { $, opts, MATIERES, ANNEES, state, mask, uploadMany, toast } from "./ui.js";
+import { $, opts, MATIERES, ANNEES, state, mask, uploadMany, errMsg, toast } from "./ui.js";
 export function publishPage(root){
   const p=state.profile;
   if(p.type==="prof"&&p.status==="pending")return void(root.innerHTML='<div class="card"><h2>En attente de validation</h2><p>Votre carte est en cours de vérification par ElevSmart. Vous serez débloqué sous 24h.</p></div>');
@@ -17,5 +17,5 @@ export function publishPage(root){
         authorId:state.user.uid,authorShort:mask(p.name),authorPhoto:p.photoUrl||"",authorEtab:p.etab,authorType:p.type,authorClasse:p.type==="eleve"?p.classe:"",authorVerified:!!p.verified,
         likes:0,merci:0,sos:0,downloads:0,createdAt:serverTimestamp()});
       toast("Épreuve publiée ✅");location.hash="#/home";
-    }catch(e){toast(e.message);$("#go").disabled=false}};
+    }catch(e){toast(errMsg(e));$("#go").disabled=false}};
 }

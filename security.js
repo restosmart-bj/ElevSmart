@@ -1,8 +1,11 @@
 import { auth, db } from "./firebase.js";
 import { doc, getDoc, setDoc, deleteDoc, onSnapshot, addDoc, collection } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { signOut, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { state, toast } from "./ui.js";
 const W=900000,IDLE=1800000,MAXF=5,key=e=>e.trim().toLowerCase(),aref=e=>doc(db,"attempts",key(e));
+export const RESET_MS=900000;
+export function resetExpired(continueUrl,now=Date.now()){try{const t=Number(new URL(continueUrl).searchParams.get("rt"));return !t||t>now+60000||now-t>RESET_MS}catch{return true}}
+export const sendReset=email=>sendPasswordResetEmail(auth,email.trim(),{url:location.origin+location.pathname.replace(/[^/]*$/,"")+"?rt="+Date.now()});
 export const LOCKMSG="Trop de tentatives. Réessayez dans 15 minutes.";
 export function pwError(p){
   if(p.length<8||!/\d/.test(p))return "Mot de passe : 8 caractères minimum avec au moins 1 chiffre.";

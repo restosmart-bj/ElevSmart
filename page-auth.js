@@ -1,8 +1,8 @@
 import { auth, db } from "./firebase.js";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, deleteUser, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { doc, setDoc, getDoc, deleteDoc, getDocs, collection, query, where, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { $, esc, opts, DEPTS, MATIERES, CLASSES, toast, upload, compress } from "./ui.js";
-import { pwError, lockInfo, recordFail, clearAttempts, LOCKMSG } from "./security.js";
+import { $, esc, opts, DEPTS, MATIERES, CLASSES, toast, upload, compress, su, errMsg } from "./ui.js";
+import { pwError, lockInfo, recordFail, clearAttempts, sendReset, LOCKMSG } from "./security.js";
 const ERR={"auth/invalid-credential":"Email ou mot de passe incorrect","auth/email-already-in-use":"Cet email est déjà utilisé","auth/weak-password":"Mot de passe trop faible","auth/too-many-requests":LOCKMSG};
 const RULES=["Ne publier que de vraies épreuves.","Ne pas usurper un CEG.","Photo de profil = soi-même.","3 signalements = compte bloqué.","Tes données ne sont jamais vendues.","Tu peux demander la suppression de ton compte en contactant l'administrateur d'ElevSmart sur WhatsApp : <a href='https://wa.me/2290148953713' target='_blank'>+229 01 48 95 37 13</a>."];
 function rules(){
@@ -27,7 +27,7 @@ export function authPage(root){
       if(["auth/invalid-credential","auth/wrong-password","auth/user-not-found"].includes(e.code)){
         const r=await recordFail(em,li.count);if(r.lock){say(LOCKMSG);return false}
         if(r.n>=2)showCap();say(`Email ou mot de passe incorrect (${r.n}/5)`);return false}
-      say(ERR[e.code]||e.message);return false}
+      say(ERR[e.code]||errMsg(e));return false}
   }
   async function wipe(){
     const u=auth.currentUser,uid=u.uid,pr=(await getDoc(doc(db,"users",uid))).data()||{};
@@ -43,7 +43,7 @@ export function authPage(root){
     root.innerHTML=pick?`<main><img src="logo.png" alt="ElevSmart" style="display:block;margin:14px auto;width:50%;max-width:110px">
     <div class="card c" style="position:relative"><button class="ib mn" id="mn" title="Menu">⋯</button>
     ${menu?'<div class="menu"><button id="del">🗑️ Supprimer mon compte</button><button id="rm">Retirer ce compte de cet appareil</button></div>':""}
-    ${last.photoUrl?`<img class="av big" src="${esc(last.photoUrl)}" alt="">`:`<span class="av big">${esc((last.first||"?")[0])}</span>`}
+    ${last.photoUrl?`<img class="av big" src="${su(last.photoUrl)}" alt="">`:`<span class="av big">${esc((last.first||"?")[0])}</span>`}
     <h2>${esc(last.first)}</h2><p class="by">${esc(last.email)}</p>
     ${del?'<p class="warn">Supprimer définitivement ton compte ? Tes épreuves publiées seront aussi supprimées. Entre ton mot de passe pour confirmer.</p>':""}
     <form id="f"><input type="hidden" name="email" value="${esc(last.email)}"><input name="pw" type="password" placeholder="Mot de passe" required>${CAP}<p class="err" id="err"></p>
@@ -59,17 +59,18 @@ export function authPage(root){
     ${signup?'<p class="by">8 caractères minimum, avec au moins 1 chiffre.</p>':""}${CAP}
     ${signup?'<div class="chk"><input type="checkbox" id="pol"><span>J\'ai lu et j\'accepte la <a href="#" id="pl">Politique de Confidentialité et les Règles de la Communauté</a> d\'ElevSmart.</span></div>':""}
     <p class="err" id="err"></p><button class="btn full" id="sb" ${signup?"disabled":""}>${signup?"Créer mon compte":"Se connecter"}</button></form>
-    <button class="link" id="sw">${signup?"J'ai déjà un compte":"Créer un compte"}</button></div></main>`;
+    ${signup?"":'<button class="link" type="button" id="fg2">Mot de passe oublié ?</button>'}<button class="link" id="sw">${signup?"J'ai déjà un compte":"Créer un compte"}</button></div></main>`;
     if(pick){
       $("#mn").onclick=()=>{menu=!menu;draw()};
       if(menu){$("#del").onclick=()=>{mode="delete";menu=false;draw()};$("#rm").onclick=()=>{localStorage.removeItem("es_last");last=null;menu=false;draw()}}
       if(del)$("#cn").onclick=()=>{mode="login";draw()};
       else{$("#inv").onclick=invite;$("#nw").onclick=()=>{signup=true;draw()};
-        $("#fg").onclick=()=>sendPasswordResetEmail(auth,last.email).then(()=>toast("Email de réinitialisation envoyé")).catch(()=>toast("Réessaie dans quelques minutes"))}
+        $("#fg").onclick=()=>sendReset(last.email).then(()=>toast("Email de réinitialisation envoyé")).catch(()=>toast("Réessaie dans quelques minutes"))}
     }else{
       root.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{type=b.dataset.t;
         root.querySelectorAll("[data-t]").forEach(x=>x.classList.toggle("on",x===b));
         $("#ce").classList.toggle("hide",type!=="eleve");$("#cp").classList.toggle("hide",type!=="prof")});
+      const f2=$("#fg2");if(f2)f2.onclick=()=>{const em=$("[name=email]").value.trim();if(!em)return say("Entre ton email ci-dessus.");sendReset(em).then(()=>toast("Si ce compte existe, un email vient d'être envoyé.")).catch(()=>toast("Une erreur est survenue, réessayez."))};
       $("#sw").onclick=()=>{signup=!signup;draw()};
       if(signup){$("#pol").onchange=e=>{$("#sb").disabled=!e.target.checked};$("#pl").onclick=e=>{e.preventDefault();rules()}}
     }
@@ -80,7 +81,7 @@ export function authPage(root){
           if(!await tryLogin(em,d.pw)){window.__deleting=false;return}
           if(del){
             try{await wipe();window.__deleting=false;toast("Ton compte a été supprimé.");setTimeout(()=>location.reload(),1500)}
-            catch(e){window.__deleting=false;await signOut(auth).catch(()=>{});toast(e.message)}
+            catch(e){window.__deleting=false;await signOut(auth).catch(()=>{});toast(errMsg(e))}
           }
           return;
         }
@@ -96,6 +97,6 @@ export function authPage(root){
         const p={type,name:d.name.trim(),etab:d.etab.trim(),dept:d.dept,ville:d.ville.trim(),email:em,photoUrl,role:"user",verified:false,policyAcceptedAt:serverTimestamp(),createdAt:serverTimestamp()};
         if(type==="eleve")p.classe=d.classe;else{p.matiere=d.matiere;p.whatsapp=wa;p.carteUrl=carteUrl;p.status="pending"}
         await setDoc(doc(db,"users",c.user.uid),p);await sendEmailVerification(c.user).catch(()=>{});location.reload();
-      }catch(e){window.__deleting=false;say(ERR[e.code]||e.message)}};
+      }catch(e){window.__deleting=false;say(ERR[e.code]||errMsg(e))}};
   };draw();
 }

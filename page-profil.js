@@ -1,6 +1,6 @@
 import { db } from "./firebase.js";
 import { doc, getDoc, setDoc, deleteDoc, collection, query, where, getDocs, getCountFromServer } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { $, esc, state, toast } from "./ui.js";
+import { $, esc, su, state, toast } from "./ui.js";
 import { card, bindCards, previews } from "./card.js";
 import { endSession } from "./security.js";
 export async function profilPage(root,uid){
@@ -11,7 +11,7 @@ export async function profilPage(root,uid){
   const p=s.data(),mine=uid===state.user.uid,fid=`${state.user.uid}_${uid}`;
   const n=(await getCountFromServer(query(collection(db,"epreuves"),where("authorId","==",uid)))).data().count;
   let friend=!mine&&(await getDoc(doc(db,"friends",fid))).exists(),list=null;
-  const av=p.photoUrl?`<img class="av big" src="${esc(p.photoUrl)}" alt="">`:`<span class="av big">${esc((p.first||"?")[0])}</span>`;
+  const av=p.photoUrl?`<img class="av big" src="${su(p.photoUrl)}" alt="">`:`<span class="av big">${esc((p.first||"?")[0])}</span>`;
   root.innerHTML='<div id="top"></div><div id="mine"></div>';
   const draw=()=>{
     $("#top").innerHTML=`<div class="card c">${av}<h2>${esc(p.first)} ${p.verified?'<span class="vf">✓ Prof Vérifié</span>':""}</h2><p class="by">${esc(p.etab)}</p>

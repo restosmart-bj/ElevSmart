@@ -1,6 +1,6 @@
 import { db } from "./firebase.js";
 import { collection, query, where, getDocs, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { state, label, titre, uploadMany, toast } from "./ui.js";
+import { state, label, titre, uploadMany, errMsg, toast } from "./ui.js";
 import { card, bindCards, previews } from "./card.js";
 export async function missingPage(root){
   root.innerHTML='<p class="empty">Chargement…</p>';
@@ -13,5 +13,5 @@ export async function missingPage(root){
     try{const r=await uploadMany("corrections",inp.files);
       await addDoc(collection(db,"corrections"),{epreuveId:e.id,epreuveTitre:titre(e),fileUrl:r.urls[0],fileUrls:r.urls,fileType:r.type,authorId:state.user.uid,authorLabel:label(state.profile),createdAt:serverTimestamp()});
       toast("Correction envoyée, en attente de validation ✅");
-    }catch(x){toast(x.message)}});
+    }catch(x){toast(errMsg(x))}});
 }
