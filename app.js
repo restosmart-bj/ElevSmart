@@ -18,7 +18,7 @@ if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");
 function shell(){
   $("#app").innerHTML=`<header><a class="logo" href="#/home"><img src="logo-mark.png" alt=""><span>ElevSmart</span></a><a class="pf28" href="#/profil/me" aria-label="Profil" title="Profil"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1E40AF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></a></header>
   <nav><a href="#/home" data-r="home">Accueil</a><a href="#/annonces" data-r="annonces">Annonces</a><a href="#/missing" data-r="missing">Corrections manquantes</a><a href="#/videos" data-r="videos">Vidéos de l'Admin</a>${isAdmin()?'<a href="#/admin" data-r="admin">Admin</a>':""}</nav>
-  <div id="ban"></div><main id="page"></main><a class="fab" href="#/publish" title="Publier une épreuve" aria-label="Publier une épreuve">+</a>`;
+  <div id="ban"></div><main id="page"></main><div class="sig" aria-hidden="true">Rman</div><a class="fab" href="#/publish" title="Publier une épreuve" aria-label="Publier une épreuve">+</a>`;
 }
 function route(){
   const [r,arg]=(location.hash.slice(2)||"home").split("/");const old=$("#page"),p=document.createElement("main");p.id="page";old.replaceWith(p);
